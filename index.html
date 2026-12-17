@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="電光掲示板">
+<meta name="theme-color" content="#050505">
+<title>電光掲示板</title>
+<meta name="claude:search" content="iPadなどで横向きに全画面で流す電光掲示板のアプリ。点々のLEDが並んだ盤面で、文字の形のドットだけが光ってメッセージが右から左へ流れ、合間にクリスマスのドット絵やパラパラ漫画も流れる。画面をタップすると設定が開き、メッセージ、色、速さ、大きさを変えられる。ホーム画面に追加すると、ネットがなくても動く。LEDサイン、スクロール文字、ドットマトリクスとも呼ばれるもの。">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+@font-face{font-family:"DotGothic16";src:url(fonts/DotGothic16.woff2) format("woff2");font-weight:400;font-display:block}
+@font-face{font-family:"M PLUS 1p";src:url(fonts/MPLUS1p-800.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"Noto Sans JP";src:url(fonts/NotoSansJP-700.woff2) format("woff2");font-weight:700;font-display:block}
+:root{color-scheme:dark;--c:#ffb000;--bg:#050505;--panel:#16171a;--line:#33353b;--ink:#f2f2f2;--sub:#a9abb2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS 1p",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#board{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);cursor:pointer}
+#head{flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;gap:1em;padding:1.6vh 3vw;font-family:"M PLUS 1p",sans-serif;font-weight:800;font-size:clamp(18px,6.5vh,60px);color:#39ff6a;text-shadow:0 0 .35em #39ff6a;border-bottom:2px solid #1a1a1a;white-space:nowrap;overflow:hidden}
+#head[hidden]{display:none}
+body.dot #head{height:14vh;padding:0}
+body.dot #head span{visibility:hidden}
+#hm,#mx{position:absolute;inset:0;width:100%;height:100%;display:none}
+body.dot #hm,body.dot #mx{display:block}
+#track{flex:1;position:relative;overflow:hidden}
+#msg .em{color:var(--e,#ff3b30);text-shadow:0 0 .08em var(--e),0 0 .3em var(--e)}
+#msg{letter-spacing:.06em;position:absolute;left:0;top:50%;white-space:nowrap;will-change:transform;line-height:1;font-size:var(--fs,42vh);font-weight:800;color:var(--c);text-shadow:0 0 .08em var(--c),0 0 .3em color-mix(in srgb,var(--c) 60%,transparent)}
+body.dot #msg{display:none}
+#gear{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));min-width:48px;height:48px;padding:0 16px;border-radius:24px;border:1px solid var(--line);background:rgba(22,23,26,.85);color:var(--ink);font:inherit;font-size:15px;transition:opacity .6s}
+body.idle #gear{opacity:0;pointer-events:none}
+#panel{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;justify-content:flex-end}
+#panel[hidden]{display:none}
+#sheet{width:min(480px,100%);height:100%;overflow-y:auto;background:var(--panel);padding:calc(20px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));border-left:1px solid var(--line);-webkit-user-select:text;user-select:text}
+h1{font-size:24px;line-height:1.2;margin:0 0 4px}
+.lead{color:var(--sub);font-size:14px;margin:0 0 18px}
+label,.lab{display:block;font-weight:800;font-size:15px;margin:18px 0 8px}
+.hint{color:var(--sub);font-size:13px;font-weight:400}
+textarea,input[type=text]{width:100%;font:16px/1.6 system-ui,sans-serif;color:var(--ink);background:#0c0d0f;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:190px;resize:vertical}
+input[type=range]{width:100%;height:44px;accent-color:var(--c)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.sw{width:48px;height:48px;border-radius:50%;border:3px solid transparent;background:var(--s);box-shadow:0 0 10px var(--s)}
+.sw[aria-pressed=true]{border-color:#fff}
+.sw.rb{background:conic-gradient(#ff3b30,#ffb000,#39ff6a,#3ec5ff,#c77dff,#ff3b30);box-shadow:none}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid var(--line);font-weight:800;font-size:15px}
+.tg input{width:26px;height:26px;accent-color:var(--c)}
+button{font:inherit}
+.btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}
+.b{min-height:48px;border-radius:12px;border:1px solid var(--line);background:#24262b;color:var(--ink);font-weight:800;font-size:15px;padding:8px 10px}
+.b.p{background:var(--c);color:#111;border-color:var(--c)}
+.b:focus-visible,.sw:focus-visible,#gear:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#note{color:var(--sub);font-size:13px;min-height:1.5em;margin:10px 0 0}
+.small{color:var(--sub);font-size:13px;margin-top:22px;line-height:1.6}
+@media (prefers-reduced-motion:reduce){#gear{transition:none}}
+</style>
+</head>
+<body class="dot">
+<div id="board" aria-label="電光掲示板。タップで設定">
+  <div id="head"><span id="name">電光掲示板</span><span id="clock"></span><canvas id="hm"></canvas></div>
+  <div id="track"><div id="msg" aria-live="off"></div><canvas id="mx"></canvas></div>
+</div>
+<button id="gear" type="button">設定</button>
+
+<div id="panel" hidden>
+ <div id="sheet" role="dialog" aria-label="設定">
+  <h1>電光掲示板の設定</h1>
+  <p class="lead">変えた内容はすぐ反映され、この端末に保存されます。</p>
+
+  <label for="msgs">流すメッセージ <span class="hint">1行に1つ。上から順に流れます。強調したい言葉は ＊ ではさみます（例：＊ようこそ＊）</span></label>
+  <textarea id="msgs"></textarea>
+
+  <label for="nm">上に出す名前</label>
+  <input id="nm" type="text">
+
+  <span class="lab">文字の色</span>
+  <div class="row" id="colors"></div>
+
+  <span class="lab">強調の色 <span class="hint">＊ではさんだ言葉の色</span></span>
+  <div class="row" id="emColors"></div>
+
+  <label for="spd">速さ <span class="hint" id="spdv"></span></label>
+  <input id="spd" type="range" min="1" max="10" step="1">
+
+  <label for="sz">文字の大きさ <span class="hint" id="szv"></span></label>
+  <input id="sz" type="range" min="1" max="5" step="1">
+
+  <div style="margin-top:14px">
+   <div class="tg"><span>ドットで表示（電光掲示板）</span><input id="dot" type="checkbox"></div>
+   <div class="tg"><span>細かいドットにする（画数の多い字も読みやすい）</span><input id="fine" type="checkbox"></div>
+   <div class="tg"><span>クリスマスのドット絵を入れる</span><input id="xmas" type="checkbox"></div>
+   <div class="tg"><span>パラパラ漫画を入れる（サンタが煙突へ・プレゼントが開く）</span><input id="santa" type="checkbox"></div>
+   <div class="tg"><span>上に名前を出す</span><input id="showHead" type="checkbox"></div>
+   <div class="tg"><span>上に時計を出す</span><input id="showClock" type="checkbox"></div>
+  </div>
+
+  <div class="btns">
+   <button class="b p" id="go" type="button">全画面で流す</button>
+   <button class="b" id="close" type="button">閉じる</button>
+   <button class="b" id="wake" type="button">画面を消さない</button>
+   <button class="b" id="reset" type="button">最初の文面に戻す</button>
+  </div>
+  <p id="note"></p>
+  <p class="small">設定ボタンは数秒さわらないと消えます。画面のどこかをタップするとまた出ます。<br>クリスマスのドット絵は、ドット表示のときにメッセージの合間に流れます。<br>iPadでは、Safariの共有ボタンから「ホーム画面に追加」すると、アプリのように使えます。一度開けば、そのあとはネットがなくても動きます。<br><span id="ver"></span></p>
+ </div>
+</div>
+
+<script>
+{
+const DEF={
+  msgs:["ようこそ ＊電光掲示板＊へ","画面をタップして「設定」から 文字を書き換えられます","強調したい言葉は ＊こうして＊ 色を変えられます","＊ネットがなくても＊ 動きます","今日も ＊すてきな一日＊ を！"].join("\n"),
+  name:"電光掲示板",santa:true,fine:true,color:"#ffb000",em:"#ff3b30",spd:4,sz:3,dot:true,xmas:true,head:true,clock:false
+};
+const COLORS=["#ffb000","#ff3b30","#39ff6a","#3ec5ff","#ffffff","#ff7ad9","rainbow"];
+const RB=["#ff3b30","#ffb000","#39ff6a","#3ec5ff","#c77dff"];
+const KEY="denko-keijiban-v1";
+let S={...DEF};
+try{const j=JSON.parse(localStorage.getItem(KEY)||"null");if(j)S={...DEF,...j};}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+const $=id=>document.getElementById(id);
+const msg=$("msg"),track=$("track"),panel=$("panel"),note=$("note"),mx=$("mx"),hm=$("hm");
+
+/* ---- ドット絵（16x16）: G緑 Y黄 R赤 B茶 W白 O橙 C水色 K肌 ---- */
+const PAL={G:"#2ee04a",Y:"#ffd400",R:"#ff3030",B:"#c06a2b",W:"#ffffff",O:"#ff8c1a",C:"#59d0ff",K:"#ffc49a",D:"#d8452c",N:"#8a4a22",S:"#9aa3ad",H:"#1f9e3a",P:"#ff5fa8"};
+const ART=[
+["       YY       ","      YYYY      ","       GG       ","      GGGG      ","     GGRGGG     ","    GGGGGGGG    ","      GGGG      ","     GGGGGY     ","    GYGGGGGG    ","   GGGGGGRGGG   ","     GGGGGG     ","    GGRGGGGGG   ","   GGGGGGYGGGG  ","  GGGGGGGGGGGGG ","       BB       ","       BB       "],
+["       RRRR     ","      RRRRRR WW ","     RRRRRRRRWW ","    WWWWWWWWW   ","    KKKKKKKKK   ","    KK KKK KK   ","    KKKKOKKKK   ","   WWWWWWWWWWW  ","   WWWWW WWWWW  ","    WWWWWWWWW   ","  RRRWWWWWWWRRR "," RRRRRWWWWWRRRRR"," WWRRRRRRRRRRRWW","   BBBBYYBBBB   ","   RRRRRRRRRR   ","   BBB    BBB   "],
+["                ","      RRRR      ","      RRRR      ","     RRRRRR     ","      WWWW      ","     W WW W     ","     WWOOWW     ","      WWWW      ","    RRRRRRRR    ","    WWWWWWWR    ","   WWWWW WWWR   ","   WWWWWWWWWW   ","   WWWWW WWWW   ","   WWWWWWWWWW   ","    WWWWWWWW    ","                "],
+["                ","     Y    Y     ","    Y Y  Y Y    ","     YY  YY     ","      YYYY      ","  RRRRRYYRRRRR  ","  RRRRRYYRRRRR  ","  YYYYYYYYYYYY  ","  RRRRRYYRRRRR  ","  RRRRRYYRRRRR  ","  RRRRRYYRRRRR  ","  RRRRRYYRRRRR  ","  RRRRRYYRRRRR  ","  RRRRRYYRRRRR  ","                ","                "],
+["                ","    RR    RR    ","     RR  RR     ","      RRRR      ","       YY       ","      YYYY      ","     YYYYYY     ","     YYYYYY     ","     YYYYYY     ","    YYYYYYYY    ","    YYYYYYYY    ","   YYYYYYYYYY   ","  YYYYYYYYYYYY  ","  YYYYYYYYYYYY  ","       YY       ","                "],
+["       YY       ","       YY       ","      YYYY      ","      YYYY      ","YYYYYYYYYYYYYYYY"," YYYYYYYYYYYYYY ","  YYYYYYYYYYYY  ","   YYYYYYYYYY   ","    YYYYYYYY    ","    YYYYYYYY    ","   YYYYYYYYYY   ","   YYYY  YYYY   ","  YYYY    YYYY  ","  YYY      YYY  "," YY          YY ","                "],
+["                ","     R    R     ","    R R  R R    ","     RR  RR     ","      RRRR      ","  GGGGGRRGGGGG  ","  GGGGGRRGGGGG  ","  RRRRRRRRRRRR  ","  GGGGGRRGGGGG  ","  GGGGGRRGGGGG  ","  GGGGGRRGGGGG  ","  GGGGGRRGGGGG  ","  GGGGGRRGGGGG  ","  GGGGGRRGGGGG  ","                ","                "]
+];
+/* ---- サンタが煙突に入るパラパラ漫画（48x18のコマを順に映す） ---- */
+const SAN=["   RRR W","  RRRRR "," WWWWWW "," KKKKKK "," KWWWWK ","RWWWWWWR","RRWWWWRR","RRBYYBRR"," RRRRRR "," BB  BB "];
+const SAN2=SAN.slice(0,9).concat(["  BBBB  "]);
+const SW=48,SH=18,SANTA_ART=1;
+const FR=[
+ {x:40,y:4,d:600},{x:36,y:4,d:300,alt:1},{x:32,y:2,d:300},{x:27,y:0,d:320},{x:21,y:0,d:700},
+ {x:21,y:2,d:300},{x:21,y:4,d:300},{x:21,y:6,d:300},{x:21,y:8,d:340},
+ {sm:0,d:380},{sm:1,d:380},{sm:2,d:380},{tw:1,d:900}
+];
+const SMOKE=[[[24,9],[25,9],[23,8],[24,8],[25,8],[26,8]],[[25,7],[26,7],[24,6],[25,6],[26,6],[27,6],[25,5],[26,5]],[[28,4],[29,4],[28,3],[29,3],[30,3],[29,2],[30,2]]];
+const FLAKES=[[8,0],[16,3],[30,1],[45,5],[38,8],[11,9],[2,6],[22,4]];
+function sceneBits(i){
+  const f=FR[i],b=new Array(SW*R).fill(null),oy=Math.max(0,Math.floor((R-SH)/2));
+  const set=(x,y,c)=>{if(x<0||x>=SW||y<0||y>=SH)return;b[(y+oy)*SW+x]=PAL[c]||c;};
+  /* 月と星 */
+  [[4,1],[5,1],[3,2],[3,3],[4,4],[5,4]].forEach(([x,y])=>set(x,y,"Y"));
+  [[13,2],[42,1],[35,6],[19,0]].forEach(([x,y],k)=>{if((i+k)%2)set(x,y,"Y");});
+  /* 雪 */
+  FLAKES.forEach(([x,y])=>{const yy=(y+i)%14;if(!(x>=19&&x<=30&&yy>=10))set(x,yy,"W");});
+  /* 屋根 */
+  for(let x=0;x<SW;x++){set(x,14,"W");for(let y=15;y<SH;y++)set(x,y,(x+y*2)%5===0?"N":"R");}
+  /* サンタ（煙突の中と屋根より下は隠れる） */
+  if(f.x!=null){const sp=f.alt?SAN2:SAN;sp.forEach((row,yy)=>{for(let xx=0;xx<8;xx++){const c=row[xx];if(c===" ")continue;const X=f.x+xx,Y=f.y+yy;if(Y>=14)continue;if(Y>=10&&X>=19&&X<=30)continue;set(X,Y,c);}});}
+  /* 煙突 */
+  for(let x=19;x<=30;x++){set(x,10,"W");set(x,11,"D");}
+  for(let y=12;y<=14;y++)for(let x=20;x<=29;x++)set(x,y,(x+(y%2)*2)%4===0?"N":"D");
+  /* 煙 */
+  if(f.sm!=null)SMOKE[f.sm].forEach(([x,y])=>set(x,y,"S"));
+  /* 最後のきらり */
+  if(f.tw)[[24,7],[22,5],[27,4],[25,2]].forEach(([x,y])=>set(x,y,"Y"));
+  return {w:SW,b};
+}
+/* ---- プレゼントの箱が開いて中身（ダイヤ）が飛び出すパラパラ漫画 ---- */
+const GIFT_ART=3;
+const DIA=["  CCCCC  "," CWCCCWC ","CCCCCCCCC"," CCCCCCC ","  CCCCC  ","   CCC   ","    C    "];
+const GF=[
+ {d:600},{dx:-1,d:150},{dx:1,d:150},{dx:-1,d:150},{d:300},
+ {ly:-2,d:250},{ly:-5,dy:7,d:250},
+ {lx:-12,ly:-7,dy:4,b:1,d:300},
+ {dy:2,b:2,d:400},{dy:2,b:3,tw:1,d:500},{dy:2,b:4,d:500},{dy:2,b:4,tw:1,d:900}
+];
+const BURST=[[],[[16,6,"Y"],[31,6,"Y"],[14,3,"O"],[33,3,"G"]],
+ [[11,4,"Y"],[36,4,"G"],[9,1,"R"],[38,1,"Y"],[13,8,"C"],[34,8,"O"],[16,2,"W"],[31,2,"R"]],
+ [[8,6,"Y"],[39,6,"G"],[6,3,"R"],[41,3,"Y"],[11,10,"C"],[36,10,"O"],[14,5,"W"],[33,5,"R"],[17,1,"G"],[30,1,"C"]],
+ [[7,9,"Y"],[40,9,"G"],[5,6,"R"],[42,6,"Y"],[10,13,"C"],[37,13,"O"],[13,8,"W"],[34,8,"R"],[16,4,"G"],[31,4,"C"]]];
+const HEART=[" PP   PP ","PWPP PPPP","PPPPPPPPP"," PPPPPPP ","  PPPPP  ","   PPP   ","    P    "];
+const V1={b:"R",l:"D",r:"Y",it:DIA},V2={b:"G",l:"H",r:"R",it:HEART},GIFT2_ART=6;
+function giftBits(i,v=V1){
+  const f=GF[i],b=new Array(SW*R).fill(null),oy=Math.max(0,Math.floor((R-SH)/2));
+  const set=(x,y,c)=>{if(x<0||x>=SW||y<0||y>=SH)return;b[(y+oy)*SW+x]=PAL[c]||c;};
+  [[4,2],[43,1],[8,12],[40,13]].forEach(([x,y],k)=>{if((i+k)%2)set(x,y,"Y");});
+  (BURST[f.b||0]).forEach(([x,y,c])=>set(x,y,c));
+  if(f.dy!=null)v.it.forEach((row,yy)=>{for(let xx=0;xx<9;xx++){let c=row[xx];if(c===" ")continue;if(f.tw&&c==="W")c="Y";set(19+xx,f.dy+yy,c);}});
+  if(f.tw){set(18,f.dy-1,"W");set(28,f.dy+1,"W");}
+  const dx=f.dx||0;
+  for(let y=10;y<=16;y++)for(let x=18;x<=29;x++)set(x+dx,y,(x===23||x===24)?v.r:v.b);
+  if(i<8){const lx=dx+(f.lx||0),ly=f.ly||0;
+    for(let y=8;y<=9;y++)for(let x=17;x<=30;x++)set(x+lx,y+ly,(x===23||x===24)?v.r:v.l);
+    [[20,6],[21,6],[26,6],[27,6],[21,7],[22,7],[23,7],[24,7],[25,7],[26,7],[19,5],[28,5]].forEach(([x,y])=>set(x+lx,y+ly,v.r));}
+  return {w:SW,b};
+}
+const SCENES={[SANTA_ART]:{fr:FR,draw:sceneBits},[GIFT_ART]:{fr:GF,draw:i=>giftBits(i,V1)},[GIFT2_ART]:{fr:GF,draw:i=>giftBits(i,V2)}};
+const sceneFor=a=>(S.xmas&&S.santa&&SCENES[a%ART.length])?a%ART.length:-1;
+let scene=null,pendingScene=false;
+const HEADC="#39ff6a";
+let R=18,FONT='16px "DotGothic16"',BASE=15;const GAP=10;
+function setRes(){const f=!!S.fine;R=f?26:18;FONT=f?'700 22px "Noto Sans JP"':'16px "DotGothic16"';BASE=f?21:15;}
+let dpr=Math.min(2,window.devicePixelRatio||1);
+let list=[],idx=0,cur=S.color,artI=0;
+let x=0,w=0,last=0;          /* なめらか表示用 */
+let pos=0,step=-1,bm=null;    /* ドット表示用 */
+let M=null,H=null;
+const dotCache=new Map();
+
+function rgba(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+function lines(){return S.msgs.split("\n").map(s=>s.trim()).filter(Boolean);}
+
+/* 文字をドットの並びにする（色の番号の表） */
+const GL=2;
+/* 「の」は手で形を整えて描く */
+const NO14=["     ####     ","   ## #  ##   ","  #   #    #  "," #    #     # "," #   #       #","#    #       #","#    #       #","#   #        #","#   #        #","#  #        # "," # #        # ","  #       ##  ","        ##    ","     ###      "];
+/* 画数の多い字は1粒ずつ手で打つ */
+function mk(w,h,f){const a=[];for(let y=0;y<h;y++)a.push(new Array(w).fill(0));const p=(x,y)=>{if(x>=0&&x<w&&y>=0&&y<h)a[y][x]=1;};const hl=(y,x0,x1)=>{for(let x=x0;x<=x1;x++)p(x,y);};const vl=(x,y0,y1)=>{for(let y=y0;y<=y1;y++)p(x,y);};f(p,hl,vl);return {w,h,a};}
+const GLY={
+ "Q":{of:7,oc:4,
+  f:mk(14,15,(p,hl,vl)=>{hl(0,4,8);hl(1,2,10);p(1,2);p(2,2);p(3,2);p(9,2);p(10,2);p(11,2);for(let y=3;y<=10;y++){p(0,y);p(1,y);p(11,y);p(12,y);}p(1,11);p(2,11);p(3,11);p(9,11);p(10,11);p(11,11);hl(12,2,10);hl(13,4,8);[[7,9],[8,9],[8,10],[9,10],[9,11],[10,11],[10,12],[11,12],[11,13],[12,13],[12,14],[13,14]].forEach(([x,y])=>p(x,y));}),
+  c:mk(9,11,(p,hl,vl)=>{hl(0,2,5);p(1,1);p(6,1);vl(0,2,7);vl(7,2,7);p(1,8);p(6,8);hl(9,2,5);[[4,6],[5,7],[6,8],[7,9],[8,10]].forEach(([x,y])=>p(x,y));})
+ },
+ "着":{
+  f:mk(21,20,(p,hl,vl)=>{p(5,0);p(15,0);p(6,1);p(14,1);hl(2,1,19);vl(10,3,4);hl(5,3,17);vl(10,6,7);hl(8,0,20);[[9,9],[8,10],[8,11],[7,12],[6,13],[6,14],[5,15],[4,16],[3,17],[2,18],[1,19]].forEach(([x,y])=>p(x,y));hl(10,11,18);hl(13,11,18);hl(16,11,18);hl(19,11,18);vl(11,10,19);vl(18,10,19);}),
+  c:mk(15,15,(p,hl,vl)=>{p(4,0);p(10,0);p(5,1);p(9,1);hl(2,1,13);vl(7,3,3);hl(4,2,12);vl(7,5,5);hl(6,0,14);[[6,7],[5,8],[4,9],[4,10],[3,11],[2,12],[1,13],[0,14]].forEach(([x,y])=>p(x,y));hl(8,8,13);hl(10,8,13);hl(12,8,13);hl(14,8,13);vl(8,8,14);vl(13,8,14);})
+ }
+};
+function drawGly(g,x,w,G){const m=R<26?G.c:G.f,ox=x+Math.max(0,Math.round((w-m.w)/2)),oy=R<26?(G.oc??1):(G.of??2);m.a.forEach((row,y)=>row.forEach((v,k)=>{if(v)g.fillRect(ox+k,oy+y,1,1);}));}
+function drawNo(g,x,w){
+  if(R<26){const ox=x+Math.max(0,Math.round((w-14)/2));NO14.forEach((row,y)=>{for(let k=0;k<14;k++)if(row[k]==="#")g.fillRect(ox+k,2+y,1,1);});return;}
+  g.save();g.translate(x+Math.max(0,(w-21)/2),1.5);g.strokeStyle="#fff";g.lineWidth=2.6;g.lineCap="round";g.lineJoin="round";g.beginPath();
+  g.moveTo(10.5,3);g.quadraticCurveTo(9,12,4.5,16.5);g.quadraticCurveTo(1.5,19,1.5,13);g.bezierCurveTo(1.5,5,7,2.5,11,2.5);g.bezierCurveTo(16,2.5,19.5,6,19.5,10.5);g.bezierCurveTo(19.5,15.5,16,18.5,10,19.5);g.stroke();g.restore();
+}
+function segs(t,plain){const o=[];let em=false;for(const ch of Array.from(t)){if(!plain&&(ch==="*"||ch==="＊")){em=!em;continue;}o.push([ch,em]);}return o;}
+function textBits(text,plain){
+  const cs=segs(text,plain);if(!cs.length)cs.push(["　",false]);
+  const c=document.createElement("canvas"),g=c.getContext("2d");
+  const F=FONT;
+  g.font=F;const ws=cs.map(([ch])=>Math.max(2,Math.round(g.measureText(ch).width)));
+  const tw=Math.max(1,ws.reduce((t,w)=>t+w+GL,0));
+  c.width=tw;c.height=R;g.font=F;g.fillStyle="#fff";g.textBaseline="alphabetic";
+  const own=new Array(tw).fill(false);let x=0;
+  cs.forEach(([ch,em],i)=>{if(ch==="の")drawNo(g,x,ws[i]);else if(GLY[ch])drawGly(g,x,ws[i],GLY[ch]);else g.fillText(ch,x,BASE);for(let k=0;k<ws[i]+GL;k++)own[x+k]=em;x+=ws[i]+GL;});
+  const d=g.getImageData(0,0,tw,R).data,b=new Array(tw*R).fill(null);
+  for(let i=0;i<tw*R;i++) if(d[i*4+3]>120) b[i]=own[i%tw]?"E":"T";
+  return {w:tw,b};
+}
+function artBits(a){
+  const b=new Array(16*R).fill(null);
+  const oy=Math.max(0,Math.floor((R-16)/2));
+  a.forEach((row,y)=>{for(let x=0;x<16;x++){const k=row[x];if(k&&k!==" ")b[(y+oy)*16+x]=PAL[k];}});
+  return {w:16,b};
+}
+function join(parts){
+  const w=parts.reduce((s,p)=>s+p.w,0),b=new Array(w*R).fill(null);
+  let ox=0;
+  for(const p of parts){if(p.b)for(let y=0;y<R;y++)for(let x=0;x<p.w;x++){const v=p.b[y*p.w+x];if(v)b[y*w+ox+x]=v;}ox+=p.w;}
+  return {w,b};
+}
+
+/* 光るドット1粒の絵 */
+function litDot(color,P){
+  const k=color+"|"+P;if(dotCache.has(k))return dotCache.get(k);
+  const s=Math.ceil(P*2),c=document.createElement("canvas");c.width=c.height=s;
+  const g=c.getContext("2d"),r=s/2,gr=g.createRadialGradient(r,r,0,r,r,r);
+  gr.addColorStop(0,"#ffffff");gr.addColorStop(.1,color);gr.addColorStop(.36,color);
+  gr.addColorStop(.4,rgba(color,.35));gr.addColorStop(.7,rgba(color,.08));gr.addColorStop(1,rgba(color,0));
+  g.fillStyle=gr;g.fillRect(0,0,s,s);dotCache.set(k,c);return c;
+}
+/* 消えているドットの盤面 */
+function grid(cv,pitch){
+  const W=cv.width=Math.round(cv.clientWidth*dpr),Hh=cv.height=Math.round(cv.clientHeight*dpr);
+  const P=pitch*dpr,cols=Math.floor(W/P),rows=Math.floor(Hh/P),ox=(W-cols*P)/2,oy=(Hh-rows*P)/2;
+  const o=document.createElement("canvas");o.width=W;o.height=Hh;const g=o.getContext("2d");
+  g.fillStyle="#050505";g.fillRect(0,0,W,Hh);
+  g.fillStyle="rgba(255,255,255,.07)";g.beginPath();
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const cx=ox+x*P+P/2,cy=oy+y*P+P/2;g.moveTo(cx+P*.36,cy);g.arc(cx,cy,P*.36,0,6.2832);}
+  g.fill();
+  return {o,P,cols,rows,ox,oy,r0:Math.max(0,Math.floor((rows-R)/2)),g:cv.getContext("2d")};
+}
+function paint(G,bits,startCol,tc){
+  G.g.drawImage(G.o,0,0);
+  if(!bits)return;
+  const P=G.P;
+  for(let x=0;x<bits.w;x++){
+    const cx=startCol+x;if(cx<0||cx>=G.cols)continue;
+    for(let y=0;y<R;y++){
+      const v=bits.b[y*bits.w+x];if(!v)continue;
+      const ry=G.r0+y;if(ry>=G.rows)continue;
+      const d=litDot(v==="T"?(tc||cur):v==="E"?S.em:v,P);
+      G.g.drawImage(d,G.ox+cx*P+P/2-P,G.oy+ry*P+P/2-P);
+    }
+  }
+}
+function buildBoard(){
+  if(!S.dot||!track.clientHeight)return;
+  const f=[.35,.45,.55,.65,.8][S.sz-1]||.55;
+  M=grid(mx,track.clientHeight*f/R);
+  step=-1;
+}
+function headBits(){
+  const n=textBits(S.name,true);
+  if(!S.clock)return {n,c:null};
+  return {n,c:textBits($("clock").textContent,true)};
+}
+function buildHead(){
+  if(!S.dot||!S.head||!hm.clientHeight)return;
+  H=grid(hm,hm.clientHeight/(R+1));
+  drawHead();
+}
+function drawHead(){
+  if(!H||!S.dot||!S.head)return;
+  const {n,c}=headBits();
+  const parts=[{w:2,b:null},n];
+  if(c){const sp=Math.max(2,H.cols-2-n.w-c.w);parts.push({w:sp,b:null},c);}
+  paint(H,join(parts),0,HEADC);
+}
+
+function setColor(c){cur=c;document.documentElement.style.setProperty("--c",c);}
+let curT="",curArt=0;
+function makeBits(){const parts=[textBits(curT)];if(sceneFor(curArt)>=0)parts.push({w:GAP,b:null});else if(S.xmas)parts.push({w:GAP,b:null},artBits(ART[curArt%ART.length]),{w:GAP,b:null});return join(parts);}
+function next(){
+  list=lines();if(!list.length)list=["　"];
+  if(idx>=list.length)idx=0;
+  const t=list[idx];curT=t;curArt=artI;if(S.xmas)artI++;
+  pendingScene=S.dot&&sceneFor(curArt)>=0?sceneFor(curArt):false;
+  msg.innerHTML=segRuns(t);
+  if(S.color==="rainbow")setColor(RB[idx%RB.length]);
+  w=msg.offsetWidth;x=track.clientWidth;
+  bm=makeBits();pos=0;step=-1;
+  idx++;
+  drawHead();
+  if(document.fonts&&S.dot){const F=FONT;document.fonts.load(F,t.replace(/[*＊]/g,"")).then(()=>{if(curT===t&&F===FONT){bm=makeBits();step=-1;}}).catch(()=>{});}
+}
+function esc(x){return x.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function segRuns(t){return t.split(/[*＊]/).map((p,i)=>i%2?`<span class="em">${esc(p)}</span>`:esc(p)).join("");}
+function sizes(){
+  const h=track.clientHeight;
+  msg.style.setProperty("--fs",([.38,.5,.62,.74,.86][S.sz-1]||.62)*h+"px");
+  w=msg.offsetWidth;
+}
+function apply(){
+  const oldR=R;setRes();
+  if(R!==oldR&&curT){bm=makeBits();step=-1;}
+  if(document.fonts)document.fonts.load(FONT,S.name).then(drawHead).catch(()=>{});
+  document.body.classList.toggle("dot",!!S.dot);
+  $("head").hidden=!S.head;
+  $("name").textContent=S.name;
+  $("clock").hidden=!S.clock;
+  if(S.color!=="rainbow")setColor(S.color);
+  document.documentElement.style.setProperty("--e",S.em);
+  document.querySelectorAll("#colors .sw").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===S.color));
+  document.querySelectorAll("#emColors .sw").forEach(b=>b.setAttribute("aria-pressed",b.dataset.e===S.em));
+  $("spdv").textContent=S.spd+" / 10";
+  $("szv").textContent=S.sz+" / 5";
+  requestAnimationFrame(()=>{sizes();buildBoard();buildHead();});
+}
+function frame(t){
+  const dt=last?Math.min(.1,(t-last)/1000):0;last=t;
+  if(S.dot&&M&&scene){
+    const sc=SCENES[scene.k];let e=t-scene.t0,i=0;
+    while(i<sc.fr.length&&e>=sc.fr[i].d){e-=sc.fr[i].d;i++;}
+    if(i>=sc.fr.length){scene=null;next();}
+    else if(i!==scene.i){scene.i=i;paint(M,sc.draw(i),Math.floor((M.cols-SW)/2));}
+  }else if(S.dot&&M){
+    pos+=dt*(6+S.spd*4)*R/18;
+    const s=Math.floor(pos);
+    if(bm&&M.cols-s+bm.w<0){if(pendingScene!==false){scene={k:pendingScene,t0:t,i:-1};pendingScene=false;}else next();}
+    else if(s!==step){step=s;paint(M,bm,M.cols-s);}
+  }else if(!S.dot){
+    const h=track.clientHeight||300;
+    x-=dt*h*(0.12+S.spd*0.09);
+    if(x<-w)next();
+    msg.style.transform=`translate(${x}px,-50%)`;
+  }
+  requestAnimationFrame(frame);
+}
+function tick(){const d=new Date();$("clock").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");drawHead();}
+
+$("colors").innerHTML=COLORS.map(c=>`<button type="button" class="sw${c==="rainbow"?" rb":""}" data-c="${c}" style="--s:${c==="rainbow"?"#fff":c}" aria-label="${c==="rainbow"?"1つずつ色を変える":"色 "+c}"></button>`).join("");
+$("emColors").innerHTML=COLORS.filter(c=>c!=="rainbow").map(c=>`<button type="button" class="sw" data-e="${c}" style="--s:${c}" aria-label="強調の色 ${c}"></button>`).join("");
+$("emColors").addEventListener("click",e=>{const b=e.target.closest(".sw");if(!b)return;S.em=b.dataset.e;save();apply();step=-1;});
+$("colors").addEventListener("click",e=>{const b=e.target.closest(".sw");if(!b)return;S.color=b.dataset.c;save();apply();});
+
+const fill=()=>{$("msgs").value=S.msgs;$("nm").value=S.name;$("spd").value=S.spd;$("sz").value=S.sz;$("dot").checked=S.dot;$("xmas").checked=S.xmas;$("santa").checked=S.santa;$("fine").checked=S.fine;$("showHead").checked=S.head;$("showClock").checked=S.clock;};
+$("msgs").addEventListener("input",e=>{S.msgs=e.target.value;save();});
+$("nm").addEventListener("input",e=>{S.name=e.target.value;save();apply();});
+$("spd").addEventListener("input",e=>{S.spd=+e.target.value;save();apply();});
+$("sz").addEventListener("input",e=>{S.sz=+e.target.value;save();apply();});
+$("dot").addEventListener("change",e=>{S.dot=e.target.checked;save();apply();});
+$("fine").addEventListener("change",e=>{S.fine=e.target.checked;save();apply();});
+$("xmas").addEventListener("change",e=>{S.xmas=e.target.checked;save();});
+$("santa").addEventListener("change",e=>{S.santa=e.target.checked;save();});
+$("showHead").addEventListener("change",e=>{S.head=e.target.checked;save();apply();});
+$("showClock").addEventListener("change",e=>{S.clock=e.target.checked;save();apply();});
+$("reset").addEventListener("click",()=>{S={...DEF};save();fill();apply();idx=0;next();note.textContent="最初の文面に戻しました。";});
+
+let wantWake=false;
+async function wake(){
+  try{if(!("wakeLock" in navigator))throw 0;await navigator.wakeLock.request("screen");wantWake=true;note.textContent="流している間、画面を消さないようにしました。";}
+  catch(e){note.textContent="この画面からは設定できませんでした。iPadの「自動ロック」を「なし」にしてください。";}
+}
+document.addEventListener("visibilitychange",()=>{if(wantWake&&document.visibilityState==="visible")navigator.wakeLock?.request("screen").catch(()=>{});});
+$("wake").addEventListener("click",wake);
+
+function openP(){fill();panel.hidden=false;}
+function closeP(){panel.hidden=true;scene=null;idx=0;next();}
+$("gear").addEventListener("click",e=>{e.stopPropagation();openP();});
+$("close").addEventListener("click",closeP);
+panel.addEventListener("click",e=>{if(e.target===panel)closeP();});
+$("go").addEventListener("click",()=>{
+  const el=document.documentElement,fs=el.requestFullscreen||el.webkitRequestFullscreen;
+  wake();
+  try{const r=fs&&fs.call(el);if(r&&r.catch)r.catch(()=>{});}catch(e){}
+  closeP();
+});
+
+let idleT;
+const poke=()=>{document.body.classList.remove("idle");clearTimeout(idleT);idleT=setTimeout(()=>document.body.classList.add("idle"),4000);};
+$("board").addEventListener("click",poke);
+document.addEventListener("pointermove",poke);
+poke();
+
+let rz;
+window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{dpr=Math.min(2,window.devicePixelRatio||1);dotCache.clear();sizes();buildBoard();buildHead();},150);});
+tick();
+apply();
+next();
+const ready=document.fonts?Promise.all([document.fonts.load('16px "DotGothic16"',"あア"),document.fonts.load('700 22px "Noto Sans JP"',lines().join("")+S.name)]).catch(()=>{}):Promise.resolve();
+ready.then(()=>{idx=0;artI=0;next();buildHead();});
+setInterval(tick,10000);
+requestAnimationFrame(frame);
+
+/* ネットがなくても動くように、ファイルを端末にしまう */
+if("serviceWorker" in navigator&&location.protocol!=="file:"){
+  navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{$("ver").textContent="ネットなしで使う準備ができています。";}).catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
