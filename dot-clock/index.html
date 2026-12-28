@@ -86,6 +86,13 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;padding:clamp(
 #calStat.warn{border-color:var(--acc);color:var(--ink)}
 #remainNote{margin:0;color:var(--sub);font-size:14px;text-align:center}
 .empty{color:var(--sub);margin:0;text-align:center}
+.care{width:min(100%,1060px);margin:0 auto 18px;padding:0 max(4vw,16px);box-sizing:content-box}
+.care details{border:1px solid var(--line);border-radius:18px;background:var(--chip);padding:4px 16px}
+.care summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.care ul{margin:4px 0 12px;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+.care b{color:var(--ink)}
+.care li{color:var(--sub);font-size:15px}
+.mode-interior .care{display:none}
 footer{padding:0 max(4vw,16px) 18px;color:var(--sub);font-size:13px;text-align:center}
 .mode-remain #bar,.mode-remain .hrs{display:none}
 .mode-interior .day,.mode-interior .caption,.mode-interior footer{display:none}
@@ -159,6 +166,14 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
     <div id="agenda"></div>
   </section>
 </main>
+<section class="care" aria-label="障害特性への配慮"><details><summary>この時計のくふう（障害特性への配慮）</summary><ul>
+<li><b>過集中しやすい方へ：</b>「のこり時間」では光るドットが1つずつ消えていくので、時計を読まなくても、目で見て残りが分かります。</li>
+<li><b>見通しが持ちにくい方へ：</b>一日の流れを色とドット絵で並べ、いまの場所が光ります。「つぎは」で次の予定も先に出します。</li>
+<li><b>切り替えが苦手な方へ：</b>次の予定の60分前からドットが出て、始まるまでの時間を前もって知らせます。</li>
+<li><b>文字が苦手な方へ：</b>短いことばとひらがな、ドット絵で伝えます。</li>
+<li><b>音や光に敏感な方へ：</b>音は出しません。インテリア表示は、ゆっくり動く落ち着いた光にしています。</li>
+<li><b>安心して使えるように：</b>予定はこの端末の中だけに保存され、外へは送られません。</li>
+</ul></details></section>
 <footer id="foot">はじめは見本の予定が入っています。予定はこの端末の中だけに保存され、外へは送られません。一度開けば、ネットがなくても動きます。月の満ち欠けは計算によるめやすです。</footer>
 
 <dialog id="edit" aria-labelledby="editTitle">
