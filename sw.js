@@ -1,5 +1,5 @@
 /* 電光掲示板：ネットがなくても動くように、必要なファイルを端末にしまう */
-const CACHE = "denko-keijiban-v1";
+const CACHE = "denko-keijiban-v2";
 const FILES = [
   "./",
   "./index.html",
@@ -14,8 +14,9 @@ const FILES = [
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
+// 同じ住所のドット時計・ブロックゲームのしまい場所は消さない
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("denko-keijiban-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
